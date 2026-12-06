@@ -1,8 +1,0 @@
-! name: My Base Goggle
-! description: My personal re-ranking rules for Brave Search
-! public: false
-! author: Your Name
-
-$boost=5,site=boost-this-site.com
-$downrank=5,site=downrank-this-site.com
-$discard,site=discard-this-site.com
