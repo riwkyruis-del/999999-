@@ -1,0 +1,82 @@
+name: Language Benchmarks
+
+# Run on every push and allow manual runs from the Actions tab.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  python:
+    name: Python
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run
+        run: python python/calc.py
+
+  cpp:
+    name: C++
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Compile and run
+        run: |
+          g++ -O2 -o calc cpp/calc.cpp
+          ./calc
+
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Compile and run
+        run: |
+          rustc -O rust/calc.rs -o calc
+          ./calc
+
+  go:
+    name: Go
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Run
+        run: go run go/calc.go
+
+  java:
+    name: Java
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Compile and run
+        run: |
+          javac java/Calc.java
+          java -cp java Calc
