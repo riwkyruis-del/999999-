@@ -79,4 +79,4 @@ jobs:
       - name: Compile and run
         run: |
           javac java/Calc.java
-          java Calc
+          java -cp java Calc
