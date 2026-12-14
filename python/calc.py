@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Compute the sum of all primes below 10,000,000 (a large number, ~3.2e12)
+"""Compute the sum of all primes below 500,000,000 (a large number, ~6.4e15)
 and report how long the computation took.
 
 The number is large enough to be interesting but small enough to fit easily
-in a 64-bit integer and to finish in a few seconds.
+in a 64-bit integer. The sieve at this size is a meaningfully heavy
+computation (several seconds in C++, ~20s in pure Python).
 """
 
 import time
 
-LIMIT = 10_000_000
+LIMIT = 500_000_000
 
 
 def sum_primes(limit: int) -> int:
