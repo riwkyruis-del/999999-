@@ -2,7 +2,7 @@
 """Generate a ~10 MB valid source file for the given language.
 
 Usage:
-    python tools/gen_big.py <cpp|rust|go|java|python>
+    python tools/gen_big.py <cpp|rust|go|java|python|zig>
 
 The output is written to gen/ (next to this script's parent) and is intended
 to be compiled by that language's toolchain so we can measure how long it
@@ -42,6 +42,12 @@ def _emit(out, lang, idx):
         out.append(f"def f{idx}():\n  x = 0\n")
         out.append("  x += 1\n" * BODY_STMTS)
         out.append("  return x\n")
+    elif lang == "zig":
+        # Prefix with "zf" so names like f32/f64/f128 do not shadow Zig's
+        # primitive float types.
+        out.append(f"fn zf{idx}() i64 {{\n  var x: i64 = 0;\n")
+        out.append("  x += 1;\n" * BODY_STMTS)
+        out.append("  return x;\n}\n")
 
 
 def _build_simple(lang, filename, header, footer):
@@ -60,7 +66,9 @@ def _build_simple(lang, filename, header, footer):
         parts.append(chunk)
         size += len(chunk)
         idx += 1
-    for line in footer:
+    # A callable footer receives the number of generated functions (useful for
+    # languages like Zig where unreferenced functions are never analyzed).
+    for line in (footer(idx) if callable(footer) else footer):
         parts.append(line)
         size += len(line)
     with open(path, "w") as f:
@@ -109,9 +117,18 @@ def _build_java():
     return path
 
 
+def _zig_footer(count):
+    # Zig only analyzes functions that are actually referenced, so main must
+    # call every generated function; otherwise the file would compile lazily.
+    lines = ["pub fn main() void {\n  var s: i64 = 0;\n"]
+    lines.extend(f"  s += zf{i}();\n" for i in range(count))
+    lines.append('  if (s == 0) std.debug.print("0\\n", .{});\n}\n')
+    return lines
+
+
 def main():
     if len(sys.argv) != 2:
-        print("usage: gen_big.py <cpp|rust|go|java|python>")
+        print("usage: gen_big.py <cpp|rust|go|java|python|zig>")
         sys.exit(1)
     lang = sys.argv[1]
     if lang == "cpp":
@@ -137,6 +154,12 @@ def main():
             "python", "big.py",
             header=[],
             footer=["print(f0())\n"],
+        )
+    elif lang == "zig":
+        _build_simple(
+            "zig", "big.zig",
+            header=['const std = @import("std");\n'],
+            footer=_zig_footer,
         )
     elif lang == "java":
         _build_java()

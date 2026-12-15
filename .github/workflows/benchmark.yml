@@ -211,9 +211,54 @@ jobs:
           echo "Language: Java | Compile time (10MB file): $secs seconds"
           echo "compile_time=$secs" >> "$GITHUB_OUTPUT"
 
+  zig:
+    name: Zig
+    runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.compute.outputs.result }}
+      time: ${{ steps.compute.outputs.time }}
+      compile_time: ${{ steps.compile.outputs.compile_time }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Install Zig
+        run: |
+          ZIG_VERSION=0.17.1
+          curl -fsSL "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" -o zig.tar.xz
+          echo "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  zig.tar.xz" | sha256sum -c -
+          tar -xJf zig.tar.xz
+          zigdir=$(find "$PWD" -maxdepth 1 -type d -name 'zig-*' | head -n 1)
+          echo "$zigdir" >> "$GITHUB_PATH"
+          export PATH="$zigdir:$PATH"
+          zig version
+
+      - name: Compute benchmark
+        id: compute
+        run: |
+          bash tools/validate_limit.sh
+          zig build-exe zig/calc.zig -OReleaseFast -femit-bin=calc
+          out=$(./calc "$LIMIT")
+          printf '%s\n' "$out"
+          result=$(printf '%s\n' "$out" | awk -F': ' '/^Sum of primes below /{print $2}')
+          secs=$(printf '%s\n' "$out" | awk '/^Time: /{print $2}')
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "time=$secs" >> "$GITHUB_OUTPUT"
+
+      - name: Compile 10MB source benchmark
+        id: compile
+        run: |
+          python3 tools/gen_big.py zig
+          start=$(date +%s.%N)
+          zig build-exe gen/big.zig -femit-bin=big
+          end=$(date +%s.%N)
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN{printf "%.3f", e-s}')
+          echo "Language: Zig | Compile time (10MB file): $secs seconds"
+          echo "compile_time=$secs" >> "$GITHUB_OUTPUT"
+
   summary:
     name: Summary
-    needs: [python, cpp, rust, go, java]
+    needs: [python, cpp, rust, go, java, zig]
     runs-on: ubuntu-latest
     steps:
       - name: Write benchmark summary
@@ -233,6 +278,9 @@ jobs:
           JAVA_RESULT: ${{ needs.java.outputs.result }}
           JAVA_TIME: ${{ needs.java.outputs.time }}
           JAVA_COMPILE: ${{ needs.java.outputs.compile_time }}
+          ZIG_RESULT: ${{ needs.zig.outputs.result }}
+          ZIG_TIME: ${{ needs.zig.outputs.time }}
+          ZIG_COMPILE: ${{ needs.zig.outputs.compile_time }}
         run: |
           set -euo pipefail
           summary="$RUNNER_TEMP/summary.md"
@@ -247,10 +295,11 @@ jobs:
             echo "| Rust | $RUST_RESULT | ${RUST_TIME} s | ${RUST_COMPILE} s |"
             echo "| Go | $GO_RESULT | ${GO_TIME} s | ${GO_COMPILE} s |"
             echo "| Java | $JAVA_RESULT | ${JAVA_TIME} s | ${JAVA_COMPILE} s |"
+            echo "| Zig | $ZIG_RESULT | ${ZIG_TIME} s | ${ZIG_COMPILE} s |"
           } > "$summary"
 
           # Every language must report a numeric result, and all must agree.
-          for pair in "Python=$PY_RESULT" "C++=$CPP_RESULT" "Rust=$RUST_RESULT" "Go=$GO_RESULT" "Java=$JAVA_RESULT"; do
+          for pair in "Python=$PY_RESULT" "C++=$CPP_RESULT" "Rust=$RUST_RESULT" "Go=$GO_RESULT" "Java=$JAVA_RESULT" "Zig=$ZIG_RESULT"; do
             value="${pair#*=}"
             if ! [[ "$value" =~ ^[0-9]+$ ]]; then
               echo "::error::Missing or non-numeric result from $pair"
@@ -258,9 +307,9 @@ jobs:
             fi
           done
 
-          unique=$(printf '%s\n' "$PY_RESULT" "$CPP_RESULT" "$RUST_RESULT" "$GO_RESULT" "$JAVA_RESULT" | sort -u | wc -l)
+          unique=$(printf '%s\n' "$PY_RESULT" "$CPP_RESULT" "$RUST_RESULT" "$GO_RESULT" "$JAVA_RESULT" "$ZIG_RESULT" | sort -u | wc -l)
           if [ "$unique" -ne 1 ]; then
-            echo "::error::The languages disagree on the result: Python=$PY_RESULT C++=$CPP_RESULT Rust=$RUST_RESULT Go=$GO_RESULT Java=$JAVA_RESULT"
+            echo "::error::The languages disagree on the result: Python=$PY_RESULT C++=$CPP_RESULT Rust=$RUST_RESULT Go=$GO_RESULT Java=$JAVA_RESULT Zig=$ZIG_RESULT"
             exit 1
           fi
 
@@ -268,12 +317,12 @@ jobs:
             printf '%s\n' "$@" | awk '{ if (best == "" || $2 + 0 < best + 0) { best = $2; lang = $1 } } END { printf "%s (%s s)", lang, best }'
           }
 
-          fastest_compute=$(fastest "Python $PY_TIME" "C++ $CPP_TIME" "Rust $RUST_TIME" "Go $GO_TIME" "Java $JAVA_TIME")
-          fastest_compile=$(fastest "Python $PY_COMPILE" "C++ $CPP_COMPILE" "Rust $RUST_COMPILE" "Go $GO_COMPILE" "Java $JAVA_COMPILE")
+          fastest_compute=$(fastest "Python $PY_TIME" "C++ $CPP_TIME" "Rust $RUST_TIME" "Go $GO_TIME" "Java $JAVA_TIME" "Zig $ZIG_TIME")
+          fastest_compile=$(fastest "Python $PY_COMPILE" "C++ $CPP_COMPILE" "Rust $RUST_COMPILE" "Go $GO_COMPILE" "Java $JAVA_COMPILE" "Zig $ZIG_COMPILE")
 
           {
             echo
-            echo "All five languages agree on the result: **$PY_RESULT**."
+            echo "All six languages agree on the result: **$PY_RESULT**."
             echo
             echo "- Fastest compute: **$fastest_compute**"
             echo "- Fastest 10 MB compile: **$fastest_compile**"
