@@ -1,4 +1,4 @@
-// Compute the sum of all primes below 10,000,000 (a large number, ~3.2e12)
+// Compute the sum of all primes below 500,000,000 (a large number, ~6.4e15)
 // and report how long the computation took.
 //
 // Build:  rustc -O calc.rs -o calc
@@ -7,7 +7,7 @@
 use std::time::Instant;
 
 fn main() {
-    let limit: u64 = 10_000_000;
+    let limit: u64 = 500_000_000;
 
     let start = Instant::now();
 

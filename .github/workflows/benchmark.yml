@@ -18,8 +18,16 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run
+      - name: Compute benchmark
         run: python python/calc.py
+
+      - name: Compile 10MB source benchmark
+        run: |
+          python tools/gen_big.py python
+          start=$(date +%s.%N)
+          python -m py_compile gen/big.py
+          end=$(date +%s.%N)
+          awk -v s=$start -v e=$end 'BEGIN{printf "Language: Python | Compile time (10MB file): %.3f seconds\n", e-s}'
 
   cpp:
     name: C++
@@ -28,10 +36,18 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v4
 
-      - name: Compile and run
+      - name: Compute benchmark
         run: |
           g++ -O2 -o calc cpp/calc.cpp
           ./calc
+
+      - name: Compile 10MB source benchmark
+        run: |
+          python tools/gen_big.py cpp
+          start=$(date +%s.%N)
+          g++ -O0 -o big gen/big.cpp
+          end=$(date +%s.%N)
+          awk -v s=$start -v e=$end 'BEGIN{printf "Language: C++ | Compile time (10MB file): %.3f seconds\n", e-s}'
 
   rust:
     name: Rust
@@ -43,10 +59,18 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Compile and run
+      - name: Compute benchmark
         run: |
           rustc -O rust/calc.rs -o calc
           ./calc
+
+      - name: Compile 10MB source benchmark
+        run: |
+          python tools/gen_big.py rust
+          start=$(date +%s.%N)
+          rustc gen/big.rs -o big
+          end=$(date +%s.%N)
+          awk -v s=$start -v e=$end 'BEGIN{printf "Language: Rust | Compile time (10MB file): %.3f seconds\n", e-s}'
 
   go:
     name: Go
@@ -60,8 +84,16 @@ jobs:
         with:
           go-version: "1.22"
 
-      - name: Run
+      - name: Compute benchmark
         run: go run go/calc.go
+
+      - name: Compile 10MB source benchmark
+        run: |
+          python tools/gen_big.py go
+          start=$(date +%s.%N)
+          go build -o big gen/big.go
+          end=$(date +%s.%N)
+          awk -v s=$start -v e=$end 'BEGIN{printf "Language: Go | Compile time (10MB file): %.3f seconds\n", e-s}'
 
   java:
     name: Java
@@ -76,7 +108,15 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
-      - name: Compile and run
+      - name: Compute benchmark
         run: |
           javac java/Calc.java
           java -cp java Calc
+
+      - name: Compile 10MB source benchmark
+        run: |
+          python tools/gen_big.py java
+          start=$(date +%s.%N)
+          javac gen/Main.java
+          end=$(date +%s.%N)
+          awk -v s=$start -v e=$end 'BEGIN{printf "Language: Java | Compile time (10MB file): %.3f seconds\n", e-s}'

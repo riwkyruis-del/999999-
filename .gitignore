@@ -1,0 +1,7 @@
+# Generated at runtime by tools/gen_big.py (10MB compile-benchmark sources)
+/gen/
+
+# Compiled artifacts
+/big
+*.class
+Calc.class
