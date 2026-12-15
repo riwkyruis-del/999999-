@@ -3,5 +3,6 @@
 
 # Compiled artifacts
 /big
+/calc
 *.class
 Calc.class

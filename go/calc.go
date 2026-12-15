@@ -1,17 +1,36 @@
-// Compute the sum of all primes below 500,000,000 (a large number, ~6.4e15)
-// and report how long the computation took.
+// Compute the sum of all primes below a limit (a large number, ~6.4e15 for
+// the default limit) and report how long the computation took.
 //
-// Run:  go run calc.go
+// Run:  go run calc.go [limit]        (default limit: 500000000, max: 2000000000)
 
 package main
 
 import (
 	"fmt"
+	"os"
+	"strconv"
 	"time"
 )
 
+const (
+	defaultLimit int64 = 500_000_000
+	maxLimit     int64 = 2_000_000_000
+)
+
+func parseLimit() int64 {
+	if len(os.Args) <= 1 {
+		return defaultLimit
+	}
+	limit, err := strconv.ParseInt(os.Args[1], 10, 64)
+	if err != nil || limit < 1 || limit > maxLimit {
+		fmt.Fprintf(os.Stderr, "usage: %s [limit]  (1 <= limit <= %d)\n", os.Args[0], maxLimit)
+		os.Exit(2)
+	}
+	return limit
+}
+
 func main() {
-	limit := int64(500_000_000)
+	limit := parseLimit()
 
 	start := time.Now()
 

@@ -1,122 +1,276 @@
 name: Language Benchmarks
 
-# Run on every push and allow manual runs from the Actions tab.
+# Runs automatically on every push, and can be started by hand from the
+# Actions tab (optionally with a custom prime-sum limit).
 on:
   push:
   workflow_dispatch:
+    inputs:
+      limit:
+        description: "Upper bound for the prime-sum benchmark (integer, 1 - 2000000000)"
+        required: false
+        default: "500000000"
+        type: string
+
+run-name: "Language Benchmarks · limit ${{ inputs.limit || '500000000' }}"
+
+permissions:
+  contents: read
+
+env:
+  # Shared by every job. Falls back to 500,000,000 when the workflow is
+  # started by a push instead of a manual run.
+  LIMIT: ${{ inputs.limit || '500000000' }}
 
 jobs:
   python:
     name: Python
     runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.compute.outputs.result }}
+      time: ${{ steps.compute.outputs.time }}
+      compile_time: ${{ steps.compile.outputs.compile_time }}
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
       - name: Compute benchmark
-        run: python python/calc.py
+        id: compute
+        run: |
+          bash tools/validate_limit.sh
+          out=$(python python/calc.py "$LIMIT")
+          printf '%s\n' "$out"
+          result=$(printf '%s\n' "$out" | awk -F': ' '/^Sum of primes below /{print $2}')
+          secs=$(printf '%s\n' "$out" | awk '/^Time: /{print $2}')
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "time=$secs" >> "$GITHUB_OUTPUT"
 
       - name: Compile 10MB source benchmark
+        id: compile
         run: |
           python tools/gen_big.py python
           start=$(date +%s.%N)
           python -m py_compile gen/big.py
           end=$(date +%s.%N)
-          awk -v s=$start -v e=$end 'BEGIN{printf "Language: Python | Compile time (10MB file): %.3f seconds\n", e-s}'
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN{printf "%.3f", e-s}')
+          echo "Language: Python | Compile time (10MB file): $secs seconds"
+          echo "compile_time=$secs" >> "$GITHUB_OUTPUT"
 
   cpp:
     name: C++
     runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.compute.outputs.result }}
+      time: ${{ steps.compute.outputs.time }}
+      compile_time: ${{ steps.compile.outputs.compile_time }}
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Compute benchmark
+        id: compute
         run: |
+          bash tools/validate_limit.sh
           g++ -O2 -o calc cpp/calc.cpp
-          ./calc
+          out=$(./calc "$LIMIT")
+          printf '%s\n' "$out"
+          result=$(printf '%s\n' "$out" | awk -F': ' '/^Sum of primes below /{print $2}')
+          secs=$(printf '%s\n' "$out" | awk '/^Time: /{print $2}')
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "time=$secs" >> "$GITHUB_OUTPUT"
 
       - name: Compile 10MB source benchmark
+        id: compile
         run: |
-          python tools/gen_big.py cpp
+          python3 tools/gen_big.py cpp
           start=$(date +%s.%N)
           g++ -O0 -o big gen/big.cpp
           end=$(date +%s.%N)
-          awk -v s=$start -v e=$end 'BEGIN{printf "Language: C++ | Compile time (10MB file): %.3f seconds\n", e-s}'
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN{printf "%.3f", e-s}')
+          echo "Language: C++ | Compile time (10MB file): $secs seconds"
+          echo "compile_time=$secs" >> "$GITHUB_OUTPUT"
 
   rust:
     name: Rust
     runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.compute.outputs.result }}
+      time: ${{ steps.compute.outputs.time }}
+      compile_time: ${{ steps.compile.outputs.compile_time }}
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Compute benchmark
+        id: compute
         run: |
+          bash tools/validate_limit.sh
           rustc -O rust/calc.rs -o calc
-          ./calc
+          out=$(./calc "$LIMIT")
+          printf '%s\n' "$out"
+          result=$(printf '%s\n' "$out" | awk -F': ' '/^Sum of primes below /{print $2}')
+          secs=$(printf '%s\n' "$out" | awk '/^Time: /{print $2}')
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "time=$secs" >> "$GITHUB_OUTPUT"
 
       - name: Compile 10MB source benchmark
+        id: compile
         run: |
-          python tools/gen_big.py rust
+          python3 tools/gen_big.py rust
           start=$(date +%s.%N)
           rustc gen/big.rs -o big
           end=$(date +%s.%N)
-          awk -v s=$start -v e=$end 'BEGIN{printf "Language: Rust | Compile time (10MB file): %.3f seconds\n", e-s}'
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN{printf "%.3f", e-s}')
+          echo "Language: Rust | Compile time (10MB file): $secs seconds"
+          echo "compile_time=$secs" >> "$GITHUB_OUTPUT"
 
   go:
     name: Go
     runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.compute.outputs.result }}
+      time: ${{ steps.compute.outputs.time }}
+      compile_time: ${{ steps.compile.outputs.compile_time }}
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
-          go-version: "1.22"
+          go-version: "1.25"
+          cache: false
 
       - name: Compute benchmark
-        run: go run go/calc.go
+        id: compute
+        run: |
+          bash tools/validate_limit.sh
+          out=$(go run go/calc.go "$LIMIT")
+          printf '%s\n' "$out"
+          result=$(printf '%s\n' "$out" | awk -F': ' '/^Sum of primes below /{print $2}')
+          secs=$(printf '%s\n' "$out" | awk '/^Time: /{print $2}')
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "time=$secs" >> "$GITHUB_OUTPUT"
 
       - name: Compile 10MB source benchmark
+        id: compile
         run: |
-          python tools/gen_big.py go
+          python3 tools/gen_big.py go
           start=$(date +%s.%N)
           go build -o big gen/big.go
           end=$(date +%s.%N)
-          awk -v s=$start -v e=$end 'BEGIN{printf "Language: Go | Compile time (10MB file): %.3f seconds\n", e-s}'
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN{printf "%.3f", e-s}')
+          echo "Language: Go | Compile time (10MB file): $secs seconds"
+          echo "compile_time=$secs" >> "$GITHUB_OUTPUT"
 
   java:
     name: Java
     runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.compute.outputs.result }}
+      time: ${{ steps.compute.outputs.time }}
+      compile_time: ${{ steps.compile.outputs.compile_time }}
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: "temurin"
           java-version: "21"
 
       - name: Compute benchmark
+        id: compute
         run: |
+          bash tools/validate_limit.sh
           javac java/Calc.java
-          java -cp java Calc
+          out=$(java -Xmx4g -cp java Calc "$LIMIT")
+          printf '%s\n' "$out"
+          result=$(printf '%s\n' "$out" | awk -F': ' '/^Sum of primes below /{print $2}')
+          secs=$(printf '%s\n' "$out" | awk '/^Time: /{print $2}')
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "time=$secs" >> "$GITHUB_OUTPUT"
 
       - name: Compile 10MB source benchmark
+        id: compile
         run: |
-          python tools/gen_big.py java
+          python3 tools/gen_big.py java
           start=$(date +%s.%N)
           javac gen/Main.java
           end=$(date +%s.%N)
-          awk -v s=$start -v e=$end 'BEGIN{printf "Language: Java | Compile time (10MB file): %.3f seconds\n", e-s}'
+          secs=$(awk -v s="$start" -v e="$end" 'BEGIN{printf "%.3f", e-s}')
+          echo "Language: Java | Compile time (10MB file): $secs seconds"
+          echo "compile_time=$secs" >> "$GITHUB_OUTPUT"
+
+  summary:
+    name: Summary
+    needs: [python, cpp, rust, go, java]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write benchmark summary
+        env:
+          PY_RESULT: ${{ needs.python.outputs.result }}
+          PY_TIME: ${{ needs.python.outputs.time }}
+          PY_COMPILE: ${{ needs.python.outputs.compile_time }}
+          CPP_RESULT: ${{ needs.cpp.outputs.result }}
+          CPP_TIME: ${{ needs.cpp.outputs.time }}
+          CPP_COMPILE: ${{ needs.cpp.outputs.compile_time }}
+          RUST_RESULT: ${{ needs.rust.outputs.result }}
+          RUST_TIME: ${{ needs.rust.outputs.time }}
+          RUST_COMPILE: ${{ needs.rust.outputs.compile_time }}
+          GO_RESULT: ${{ needs.go.outputs.result }}
+          GO_TIME: ${{ needs.go.outputs.time }}
+          GO_COMPILE: ${{ needs.go.outputs.compile_time }}
+          JAVA_RESULT: ${{ needs.java.outputs.result }}
+          JAVA_TIME: ${{ needs.java.outputs.time }}
+          JAVA_COMPILE: ${{ needs.java.outputs.compile_time }}
+        run: |
+          set -euo pipefail
+          summary="$RUNNER_TEMP/summary.md"
+
+          {
+            echo "## Sum of primes below $LIMIT"
+            echo
+            echo "| Language | Result | Compute time | 10 MB compile time |"
+            echo "| --- | ---: | ---: | ---: |"
+            echo "| Python | $PY_RESULT | ${PY_TIME} s | ${PY_COMPILE} s |"
+            echo "| C++ | $CPP_RESULT | ${CPP_TIME} s | ${CPP_COMPILE} s |"
+            echo "| Rust | $RUST_RESULT | ${RUST_TIME} s | ${RUST_COMPILE} s |"
+            echo "| Go | $GO_RESULT | ${GO_TIME} s | ${GO_COMPILE} s |"
+            echo "| Java | $JAVA_RESULT | ${JAVA_TIME} s | ${JAVA_COMPILE} s |"
+          } > "$summary"
+
+          # Every language must compute the exact same number.
+          unique=$(printf '%s\n' "$PY_RESULT" "$CPP_RESULT" "$RUST_RESULT" "$GO_RESULT" "$JAVA_RESULT" | sort -u | wc -l)
+          if [ "$unique" -ne 1 ]; then
+            echo "::error::The languages disagree on the result: Python=$PY_RESULT C++=$CPP_RESULT Rust=$RUST_RESULT Go=$GO_RESULT Java=$JAVA_RESULT"
+            exit 1
+          fi
+
+          fastest() {
+            printf '%s\n' "$@" | awk '{ if (best == "" || $2 + 0 < best + 0) { best = $2; lang = $1 } } END { printf "%s (%s s)", lang, best }'
+          }
+
+          fastest_compute=$(fastest "Python $PY_TIME" "C++ $CPP_TIME" "Rust $RUST_TIME" "Go $GO_TIME" "Java $JAVA_TIME")
+          fastest_compile=$(fastest "Python $PY_COMPILE" "C++ $CPP_COMPILE" "Rust $RUST_COMPILE" "Go $GO_COMPILE" "Java $JAVA_COMPILE")
+
+          {
+            echo
+            echo "All five languages agree on the result: **$PY_RESULT**."
+            echo
+            echo "- Fastest compute: **$fastest_compute**"
+            echo "- Fastest 10 MB compile: **$fastest_compile**"
+          } >> "$summary"
+
+          cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          echo '--- benchmark summary ---'
+          cat "$summary"
