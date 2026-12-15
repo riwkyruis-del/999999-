@@ -2,7 +2,7 @@
 """Generate a ~10 MB valid source file for the given language.
 
 Usage:
-    python tools/gen_big.py <cpp|rust|go|java|python>
+    python tools/gen_big.py <cpp|rust|go|java|python|zig>
 
 The output is written to gen/ (next to this script's parent) and is intended
 to be compiled by that language's toolchain so we can measure how long it
@@ -42,6 +42,10 @@ def _emit(out, lang, idx):
         out.append(f"def f{idx}():\n  x = 0\n")
         out.append("  x += 1\n" * BODY_STMTS)
         out.append("  return x\n")
+    elif lang == "zig":
+        out.append(f"fn f{idx}() i64 {{\n  var x: i64 = 0;\n")
+        out.append("  x += 1;\n" * BODY_STMTS)
+        out.append("  return x;\n}\n")
 
 
 def _build_simple(lang, filename, header, footer):
@@ -111,7 +115,7 @@ def _build_java():
 
 def main():
     if len(sys.argv) != 2:
-        print("usage: gen_big.py <cpp|rust|go|java|python>")
+        print("usage: gen_big.py <cpp|rust|go|java|python|zig>")
         sys.exit(1)
     lang = sys.argv[1]
     if lang == "cpp":
@@ -137,6 +141,12 @@ def main():
             "python", "big.py",
             header=[],
             footer=["print(f0())\n"],
+        )
+    elif lang == "zig":
+        _build_simple(
+            "zig", "big.zig",
+            header=[],
+            footer=["pub fn main() void { _ = f0(); }\n"],
         )
     elif lang == "java":
         _build_java()

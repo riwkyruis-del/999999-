@@ -1,4 +1,4 @@
-// Compute the sum of all primes below 500,000,000 (a large number, ~6.4e15)
+// Compute the sum of all primes below 1,000,000,000 (a large number, ~2.47e16)
 // and report how long the computation took.
 //
 // Run:  go run calc.go
@@ -11,7 +11,7 @@ import (
 )
 
 func main() {
-	limit := int64(500_000_000)
+	limit := int64(1_000_000_000)
 
 	start := time.Now()
 

@@ -1,4 +1,4 @@
-// Compute the sum of all primes below 500,000,000 (a large number, ~6.4e15)
+// Compute the sum of all primes below 1,000,000,000 (a large number, ~2.47e16)
 // and report how long the computation took.
 //
 // Build:  javac Calc.java
@@ -6,7 +6,7 @@
 
 public class Calc {
     public static void main(String[] args) {
-        long limit = 500_000_000;
+        long limit = 1_000_000_000;
 
         boolean[] isPrime = new boolean[(int) limit + 1];
         for (int i = 0; i < isPrime.length; i++) {

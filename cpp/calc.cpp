@@ -1,4 +1,4 @@
-// Compute the sum of all primes below 500,000,000 (a large number, ~6.4e15)
+// Compute the sum of all primes below 1,000,000,000 (a large number, ~2.47e16)
 // and report how long the computation took.
 //
 // Build:  g++ -O2 -o calc calc.cpp
@@ -9,7 +9,7 @@
 #include <vector>
 
 int main() {
-    const long long limit = 500000000;
+    const long long limit = 1000000000;
 
     auto start = std::chrono::high_resolution_clock::now();
 

@@ -120,3 +120,28 @@ jobs:
           javac gen/Main.java
           end=$(date +%s.%N)
           awk -v s=$start -v e=$end 'BEGIN{printf "Language: Java | Compile time (10MB file): %.3f seconds\n", e-s}'
+
+  zig:
+    name: Zig
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Zig
+        uses: oven-sh/setup-zig@v2
+        with:
+          version: "0.13.0"
+
+      - name: Compute benchmark
+        run: |
+          zig build-exe zig/calc.zig -O ReleaseFast -o calc
+          ./calc
+
+      - name: Compile 10MB source benchmark
+        run: |
+          python tools/gen_big.py zig
+          start=$(date +%s.%N)
+          zig build-exe gen/big.zig -o big
+          end=$(date +%s.%N)
+          awk -v s=$start -v e=$end 'BEGIN{printf "Language: Zig | Compile time (10MB file): %.3f seconds\n", e-s}'
