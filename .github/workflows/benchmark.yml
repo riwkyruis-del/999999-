@@ -249,7 +249,15 @@ jobs:
             echo "| Java | $JAVA_RESULT | ${JAVA_TIME} s | ${JAVA_COMPILE} s |"
           } > "$summary"
 
-          # Every language must compute the exact same number.
+          # Every language must report a numeric result, and all must agree.
+          for pair in "Python=$PY_RESULT" "C++=$CPP_RESULT" "Rust=$RUST_RESULT" "Go=$GO_RESULT" "Java=$JAVA_RESULT"; do
+            value="${pair#*=}"
+            if ! [[ "$value" =~ ^[0-9]+$ ]]; then
+              echo "::error::Missing or non-numeric result from $pair"
+              exit 1
+            fi
+          done
+
           unique=$(printf '%s\n' "$PY_RESULT" "$CPP_RESULT" "$RUST_RESULT" "$GO_RESULT" "$JAVA_RESULT" | sort -u | wc -l)
           if [ "$unique" -ne 1 ]; then
             echo "::error::The languages disagree on the result: Python=$PY_RESULT C++=$CPP_RESULT Rust=$RUST_RESULT Go=$GO_RESULT Java=$JAVA_RESULT"
